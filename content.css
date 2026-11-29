@@ -1,0 +1,269 @@
+:root {
+  --xhf-page: #fafaf9;
+  --xhf-surface: #ffffff;
+  --xhf-ink: #1f1f24;
+  --xhf-muted: #6b6b76;
+  --xhf-line: rgba(24, 24, 28, 0.09);
+  --xhf-accent: #d91b38;
+  --xhf-selected: #fff0f2;
+  --xhf-hover: #f4f3f2;
+  --xhf-glass: rgb(255 255 255 / 82%);
+  --xhf-shadow: 0 6px 24px rgb(24 24 28 / 8%);
+  --xhf-left: max(18px, env(safe-area-inset-left));
+  --xhf-bottom: max(18px, env(safe-area-inset-bottom));
+  --xhf-search-y: clamp(188px, 40vh, 360px);
+  --xhf-search-width: min(560px, calc(100vw - 40px));
+  --xhf-logo-gap: 28px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --xhf-page: #161618;
+    --xhf-surface: #202024;
+    --xhf-ink: #f3f3f5;
+    --xhf-muted: #a0a0ab;
+    --xhf-line: rgba(255, 255, 255, 0.10);
+    --xhf-accent: #ff6b81;
+    --xhf-selected: rgba(255, 36, 66, 0.16);
+    --xhf-hover: #2a2a30;
+    --xhf-glass: rgb(32 32 36 / 82%);
+    --xhf-shadow: 0 6px 24px rgb(0 0 0 / 28%);
+  }
+}
+
+html:is(.xhf-home, .xhf-home-note),
+html:is(.xhf-home, .xhf-home-note) :is(body, #app, #global, .main-container, .main-content, #mfContainer, .feeds-content) {
+  background: var(--xhf-page) !important;
+  color: var(--xhf-ink);
+}
+
+html.xhf-home :is(.header-container, header.mask-paper, .header-dual-narrow header) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 推荐流、顶栏和快捷操作的隐藏规则共享原生弹层保护。 */
+:is(
+  html:is(.xhf-home, .xhf-home-note) :is(
+    #exploreFeeds, .feeds-container, .feeds-content__feed-layer,
+    .channel-container, .channel-tabs, .explore-tabs,
+    .home-recommendations, .explore-recommendations,
+    #mfContainer .xhs-ai-overlay, #mfContainer .feeds-content__overlay
+  ),
+  html.xhf-home:has([data-xhf-hero-search]) :is(header.mask-paper, .header-dual-narrow header, header:has([data-xhf-hero-search]))
+    > :not([data-xhf-hero-search], :has([data-xhf-hero-search])),
+  html.xhf-home :is(.floating-btn-sets, .back-top, .bottom-menu-ai),
+  html.xhf-folded .main-container > .bottom-menu-ai
+):not(
+  :is(.note-detail-mask, .note-detail-modal, .login-modal, .login-dialog, .login-mask, .login-container, #login-container, [class*="login" i][class*="modal" i], [class*="captcha" i], [id*="captcha" i], iframe[src*="captcha" i], dialog, [role="dialog"], [aria-modal="true"]),
+  :is(.note-detail-mask, .note-detail-modal, .login-modal, .login-dialog, .login-mask, .login-container, #login-container, [class*="login" i][class*="modal" i], [class*="captcha" i], [id*="captcha" i], iframe[src*="captcha" i], dialog, [role="dialog"], [aria-modal="true"]) *,
+  :has(:is(.note-detail-mask, .note-detail-modal, .login-modal, .login-dialog, .login-mask, .login-container, #login-container, [class*="login" i][class*="modal" i], [class*="captcha" i], [id*="captcha" i], iframe[src*="captcha" i], dialog, [role="dialog"], [aria-modal="true"]))
+) {
+  display: none !important;
+}
+
+html.xhf-home-note #mfContainer > .feeds-content > .search-area {
+  visibility: hidden;
+}
+
+html.xhf-home [data-xhf-hero-ancestor] {
+  transform: none !important;
+  filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  perspective: none !important;
+  contain: none !important;
+  will-change: auto !important;
+}
+
+/* 移动整个搜索组件，保留站点输入框和面板的布局及过渡。 */
+html.xhf-home [data-xhf-hero-search] {
+  position: fixed !important;
+  z-index: 12 !important;
+  inset: var(--xhf-search-y) auto auto 50% !important;
+  transform: translateX(-50%) !important;
+  width: var(--xhf-search-width) !important;
+  margin: 0 !important;
+}
+
+/* 覆盖宽版的原生固定宽度和响应式缩进，内层本身已占满可用宽度。 */
+html.xhf-home .search-area[data-xhf-hero-search] > .search-box-in-content {
+  width: 100%;
+}
+
+html.xhf-search-muted [data-xhf-hide-search] {
+  display: none !important;
+}
+
+#xhf-brand {
+  display: none;
+  position: fixed;
+  z-index: 11;
+  inset: auto auto calc(100% - var(--xhf-search-y) + var(--xhf-logo-gap)) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+html.xhf-home:has([data-xhf-hero-search]) #xhf-brand {
+  display: grid;
+  justify-items: center;
+}
+
+#xhf-brand img {
+  height: 40px;
+  width: auto;
+  border-radius: 8px;
+}
+
+#xhf-brand .xhf-brand-badge {
+  padding-inline: 12px;
+  border-radius: 10px;
+  background: #ff2442;
+  color: #fff;
+  font: 650 19px/40px system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+html.xhf-folded .main-container > .main-content.with-side-bar {
+  padding-left: 0 !important;
+  margin-inline: auto !important;
+}
+
+html.xhf-folded :is(:where(#global .side-bar, .main-container > .side-bar, #app aside[role="navigation"]), [data-xhf-sidebar]):not(:where(:has(
+  :is(.note-detail-mask, .note-detail-modal, .login-modal, .login-dialog, .login-mask, .login-container,
+    #login-container, [class*="captcha" i], [id*="captcha" i], iframe[src*="captcha" i], dialog, [role="dialog"], [aria-modal="true"])
+))) {
+  box-sizing: border-box;
+  display: flex !important;
+  flex-direction: column;
+  position: fixed !important;
+  z-index: 36 !important;
+  inset: auto auto calc(var(--xhf-bottom) + 53px) var(--xhf-left) !important;
+  width: min(230px, calc(100vw - 36px)) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: calc(100vh - 100px) !important;
+  margin: 0 !important;
+  padding: 9px !important;
+  overflow: auto !important;
+  background: var(--xhf-surface) !important;
+  color: var(--xhf-ink);
+  border: 1px solid var(--xhf-line);
+  border-radius: 17px;
+  box-shadow: var(--xhf-shadow);
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translateY(8px) scale(0.985) !important;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 220ms linear !important;
+}
+
+html.xhf-folded.xhf-drawer [data-xhf-sidebar] {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: translateY(0) scale(1) !important;
+  /* 展开时先恢复可见性，菜单点击后可立即聚焦第一个入口。 */
+  transition-duration: 200ms, 220ms, 0ms !important;
+}
+
+#xhf-controls {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 37;
+  inset: auto auto var(--xhf-bottom) var(--xhf-left);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  background: var(--xhf-glass);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--xhf-line);
+  border-radius: 999px;
+  box-shadow: var(--xhf-shadow);
+  color: var(--xhf-ink);
+  font: 500 13px/1.3 system-ui, sans-serif;
+}
+
+/* 原生笔记遮罩接管交互时，让控制条退出视野。 */
+body:has(:is(.note-detail-mask, .note-detail-modal):not([hidden], [aria-hidden="true"])) #xhf-controls {
+  display: none;
+}
+
+#xhf-controls::before {
+  content: "";
+  order: 1;
+  width: 1px;
+  height: 18px;
+  margin-inline: 1px;
+  background: var(--xhf-line);
+}
+
+#xhf-controls button {
+  appearance: none;
+  margin: 0;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--xhf-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, opacity 160ms ease, transform 120ms ease;
+}
+
+#xhf-controls button[aria-pressed] {
+  order: 2;
+}
+
+#xhf-controls button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+#xhf-controls button:hover:enabled {
+  background: var(--xhf-hover);
+  color: var(--xhf-ink);
+}
+
+#xhf-controls button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--xhf-selected);
+  color: var(--xhf-accent);
+}
+
+#xhf-controls button:active:enabled {
+  transform: scale(0.97);
+}
+
+#xhf-controls button:focus-visible {
+  outline: 2px solid var(--xhf-accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 695px) {
+  html.xhf-home .header-dual-narrow header > .input-box:has(> #search-input) {
+    display: block !important;
+  }
+
+  html.xhf-home .header-dual-narrow header #search-input {
+    display: block !important;
+  }
+}
+
+@media (max-height: 480px) {
+  :root {
+    --xhf-search-y: max(108px, 40vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.xhf-folded :is(:where(#global .side-bar, .main-container > .side-bar, #app aside[role="navigation"]), [data-xhf-sidebar]),
+  html.xhf-folded.xhf-drawer [data-xhf-sidebar],
+  #xhf-controls button {
+    transition: none !important;
+  }
+}
