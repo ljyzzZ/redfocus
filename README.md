@@ -1,62 +1,60 @@
 # RedFocus
 
-**把小红书首页变成极简搜索页。** 收起推荐流，屏蔽轮播热词和「猜你想搜」，保留原生搜索与搜索历史。RedFocus 是独立的[开源扩展](https://github.com/ljyzzZ/redfocus)，采用原生 Manifest V3，无构建步骤和外部 npm 依赖。
+**打开小红书，直接搜索。** RedFocus 是 GitHub 上的开源项目。电脑端把小红书网页版变成极简搜索页，手机端用系统快捷入口直达官方 App 的搜索页。
 
-![RedFocus 示意图，左侧为原版推荐流，右侧为极简搜索首页](store/assets/screenshot-1-before-after.png)
+![原版推荐流与 RedFocus 极简搜索首页对比](store/assets/screenshot-1-before-after.png)
+
+![演示如何打开原生搜索历史、侧边栏，以及切换原版和专注模式](store/assets/demo-preview.gif)
+
+## 电脑端安装（两种方式任选）
+
+### 方式一 · 油猴脚本（推荐，自动更新）
+
+1. Chrome、Edge、Firefox 安装 [Tampermonkey](https://www.tampermonkey.net/) 或 [Violentmonkey](https://violentmonkey.github.io/get-it/)。Safari 可用 Tampermonkey 或 [Stay](https://github.com/shenruisi/Stay/blob/main/README-EN.md)。
+2. [一键安装 RedFocus](https://raw.githubusercontent.com/ljyzzZ/redfocus/main/userscript/redfocus.user.js)，在脚本管理器里确认安装。
+3. 打开或刷新 [小红书网页版](https://www.xiaohongshu.com/)。脚本管理器会按其更新设置检查 GitHub 上的新版本，三个开关在管理器的 RedFocus 菜单中。
+
+### 方式二 · GitHub 离线扩展（无需油猴）
+
+1. 在 [GitHub Releases](https://github.com/ljyzzZ/redfocus/releases/latest) 下载 `redfocus-v1.0.0.zip` 并解压。
+2. 在 Chrome 打开 `chrome://extensions/`，在 Edge 打开 `edge://extensions/`，开启「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选中包含 `manifest.json` 的目录，再刷新小红书。请保留解压目录。
+
+### 配合 Chrome / Edge 安装桌面 App（PWA）
+
+1. 在已启用 RedFocus 的浏览器个人资料里打开小红书网页版。
+2. Chrome 的「⋮」→「投放、保存和分享」→「将网页安装为应用」。Edge 的「⋯」→「更多工具」→「应用」→「将此站点安装为应用」。地址栏有安装图标时也可直接点它。 [Chrome 帮助](https://support.google.com/chrome/answer/9658361) · [Edge 帮助](https://support.microsoft.com/en-us/edge/install-manage-or-uninstall-apps-in-microsoft-edge)
+3. 从桌面或应用启动器打开小红书。独立窗口仍使用同一浏览器个人资料，左下角随时切换「原版 / 专注」。
+
+## 手机端直达搜索（使用官方 App）
+
+- **iOS** · 添加 [小红书搜索快捷指令](https://www.icloud.com/shortcuts/4638f3e89ee94720ba6e31d2a66aded7)。运行时输入关键词，直接打开小红书搜索结果页。把快捷指令添加到主屏幕或控制中心，作为日常搜索入口。
+- **Android 桌面小组件** · 长按桌面空白处，打开「小组件」，选择小红书的「搜索」并添加到主屏。可以把原 App 图标收进应用抽屉。小组件是否可用取决于 App 版本和桌面启动器。
+- **Android 桌面快捷方式** · 用 Shortcut Maker 或 Tasker 创建「打开 URI」的快捷方式。每次手动输入用 `xhsdiscover://search/recommend`，固定关键词用 `xhsdiscover://search/result?keyword=coffee`。中文关键词需要做 URL 编码。 [小红书官方跳转文档](https://pages.xiaohongshu.com/activity/deeplink#搜索)
+- **Android 网页版** · 手机浏览器支持脚本管理器时，也可安装上面的油猴脚本。Firefox 可装 Violentmonkey，Edge Canary 与 Lemur 可按各自版本的扩展支持情况安装。 [Firefox Android 扩展页](https://addons.mozilla.org/en-US/android/addon/violentmonkey/)
 
 ## 核心功能
 
-- **专注首页** · 在小红书首页和「发现」页收起推荐流、分类栏和快捷按钮，居中显示原生搜索框，随系统切换浅色和深色。
-- **搜索降噪** · 聚焦空搜索框时保留站点已有的搜索历史。输入关键词后，站点原有的联想和提交方式仍可使用。
-- **一键切换** · 左下角可打开「菜单」和切换「原版 / 专注」。扩展 Popup 提供专注模式、搜索降噪、侧边栏折叠三个开关，默认开启。
-
-![RedFocus 演示，从原版推荐流切到专注首页，依次打开搜索历史与侧边栏](store/assets/demo-preview.gif)
-
-宣传图与动图使用虚构页面内容和示例搜索词。
-
-## 安装
-
-| 渠道 | 入口 |
-| --- | --- |
-| Microsoft Edge Add-ons | [商店链接待补](#商店链接待补) |
-| Chrome Web Store | [商店链接待补](#商店链接待补) |
-| GitHub Releases | [下载 `redfocus-v1.0.0.zip`](https://github.com/ljyzzZ/redfocus/releases/download/v1.0.0/redfocus-v1.0.0.zip) |
-
-### 商店链接待补
-
-商店页面上线后将在这里更新安装链接。现在可以用源码目录或离线 ZIP 在支持 MV3 的桌面浏览器中安装，Chrome 最低版本为 111。
-
-### 开发者模式与离线 ZIP
-
-1. 下载 Releases 中的 `redfocus-v1.0.0.zip` 并解压，或克隆仓库并使用仓库根目录。
-2. 在 Chrome 打开 `chrome://extensions/`，在 Edge 打开 `edge://extensions/`，开启「开发者模式」。
-3. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的目录。
-4. 在同一浏览器个人资料中刷新小红书首页。安装后请保留解压目录，浏览器会从该目录加载扩展。
-
-## 搭配 Chrome PWA 桌面版
-
-1. 在同一个 Chrome 个人资料中安装 RedFocus，打开 [小红书首页](https://www.xiaohongshu.com/)。
-2. 在 Chrome 的「⋮」菜单中选择「投放、保存和分享」→「将网页安装为应用」。如果地址栏显示安装图标，也可以从那里安装。菜单措辞随 Chrome 版本和语言而异。 [Chrome 网页应用帮助](https://support.google.com/chrome/answer/9658361)
-3. 从应用启动器打开小红书桌面窗口。已安装的 PWA 可刷新，或关闭后重新打开。
-4. 在窗口左下角切换「原版 / 专注」或打开「菜单」。当 PWA 窗口没有扩展工具栏时，在同一 Chrome 个人资料的普通浏览器窗口打开 RedFocus Popup，设置会同步到网页。
-
-PWA 仍按小红书网页的方式联网和登录。
+- **专注首页** · 收起首页和「发现」页的推荐流，居中显示原生搜索框，随系统切换浅色和深色。
+- **原生搜索** · 聚焦空搜索框时屏蔽轮播热词和「猜你想搜」，保留已有搜索历史。开始输入后，可继续使用原生联想和提交方式。
+- **随时切换** · 左下角「菜单」可打开侧边栏，也可切换「原版 / 专注」。三个开关独立设置，默认开启。
 
 ## 隐私
 
-RedFocus 不收集用户数据。扩展仅在浏览器本地保存三个布尔偏好，无埋点和扩展自带广告，不向扩展开发者或第三方服务发送数据。搜索历史由小红书网站管理。详见 [中英双语隐私政策](PRIVACY.md)。
+RedFocus 只在本地保存三个开关，不收集数据、无埋点。搜索和搜索历史由小红书管理。预览和推广配图使用虚构示例。 [隐私政策](PRIVACY.md)
 
 ## 开发与发布
 
-使用 Node.js 22.2 或更高版本。在项目根目录执行以下命令。
+扩展可直接加载源码目录。油猴脚本复用扩展源码，无需安装 npm 依赖。使用 Node.js 22.2 或更高版本，在项目根目录运行：
 
 ```sh
+node scripts/build-userscript.mjs
 node --test
 node scripts/package.mjs
 ```
 
-发布包输出到 `dist/redfocus-v<version>.zip`。商店文案、素材与上架步骤见 [发布指南](store/store-listing.md)。
+生成的脚本位于 `userscript/redfocus.user.js`。发布新版时更新 `manifest.json` 的版本号，重新生成脚本并提交。扩展包位于 `dist/redfocus-v<version>.zip`。 [发布指南](store/store-listing.md)
 
 ## 许可证
 
-[MIT License](LICENSE) © 2026 RedFocus Contributors。RedFocus 为小红书网页提供独立增强，与小红书无隶属关系。
+RedFocus 是小红书网页的独立增强项目。 [MIT License](LICENSE) © 2026 RedFocus Contributors。

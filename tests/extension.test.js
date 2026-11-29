@@ -14,6 +14,8 @@ const {
   searchNodesToHide, drawerOnEvent,
 } = require('../core');
 const root = join(__dirname, '..');
+const userscriptPath = 'userscript/redfocus.user.js';
+const userscriptSources = ['manifest.json', 'core.js', 'history.js', 'content.css', 'content.js'];
 
 test('Manifest V3 使用最小权限、限定站点并完整引用打包文件', () => {
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
@@ -122,6 +124,56 @@ test('五张商店 PNG 尺寸精确，演示 GIF 具有合法头且小于 1.5 MB
   assert.ok(gif.length <= 1_500_000);
 });
 
+test('小红书文案包含双平台方案，五张竖版 PNG 均为 1242 × 1656', () => {
+  const promo = join(root, 'promo', 'xhs');
+  const copy = readFileSync(join(promo, 'post-copy.md'), 'utf8');
+  assert.ok(copy.includes('https://www.icloud.com/shortcuts/4638f3e89ee94720ba6e31d2a66aded7'));
+  assert.match(copy, /Android.*搜索.*小组件.*Shortcut Maker.*Tasker/);
+  const titles = [...copy.matchAll(/^\d+\. (.+)$/gm)].map(([, title]) => title);
+  assert.equal(titles.length, 3);
+  assert.ok(titles.every(title => [...title].length <= 20));
+  for (const file of [
+    '01-cover.png', '02-desktop-search.png', '03-controls-dark.png', '04-desktop-setup.png', '05-mobile-tips.png',
+  ]) {
+    const data = readFileSync(join(promo, 'images', file));
+    assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', file);
+    assert.equal(data.readUInt32BE(8), 13, file);
+    assert.equal(data.subarray(12, 16).toString(), 'IHDR', file);
+    assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [1242, 1656], file);
+    assert.equal(data.subarray(-8, -4).toString(), 'IEND', file);
+  }
+});
+
+test('从扩展源码生成可安装、可更新且语法正确的单文件油猴脚本', t => {
+  const fixture = mkdtempSync(join(tmpdir(), 'redfocus-userscript-'));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  const build = 'scripts/build-userscript.mjs';
+  mkdirSync(join(fixture, 'scripts'));
+  for (const file of [...userscriptSources, build]) cpSync(join(root, file), join(fixture, file));
+  const target = join(fixture, userscriptPath);
+  execFileSync(process.execPath, [join(fixture, build)], { cwd: tmpdir() });
+  execFileSync(process.execPath, ['--check', target]);
+  const script = readFileSync(target, 'utf8');
+  assert.equal(script, readFileSync(join(root, userscriptPath), 'utf8'), '提交的脚本与最新源码同步');
+  const [, header] = script.match(/^\/\/ ==UserScript==\n([\s\S]+?)\n\/\/ ==\/UserScript==\n/);
+  const tags = [...header.matchAll(/^\/\/ @(\S+)[ \t]+(.+)$/gm)];
+  const values = key => tags.filter(([, name]) => name === key).map(([, , value]) => value);
+  const { name, description, version } = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
+  const repo = 'https://github.com/ljyzzZ/redfocus';
+  const direct = 'https://raw.githubusercontent.com/ljyzzZ/redfocus/main/' + userscriptPath;
+  for (const [key, value] of Object.entries({
+    name, version, description, namespace: repo, author: 'ljyzzZ', license: 'MIT',
+    match: 'https://www.xiaohongshu.com/*', 'run-at': 'document-start',
+    homepageURL: repo, supportURL: repo + '/issues', downloadURL: direct, updateURL: direct,
+  })) assert.deepEqual(values(key), [value], key);
+  assert.deepEqual(values('grant'), [
+    'GM_getValue', 'GM_setValue', 'GM_addValueChangeListener', 'GM_registerMenuCommand', 'unsafeWindow',
+  ]);
+  for (const source of ['core.js', 'history.js', 'content.js']) {
+    assert.ok(script.includes(readFileSync(join(root, source), 'utf8').trimEnd()), source);
+  }
+});
+
 test('一键打包仅包含 11 个运行时文件，并保持文件内容完整', () => {
   const files = [
     'manifest.json', 'core.js', 'history.js', 'content.js', 'content.css',
@@ -134,7 +186,10 @@ test('一键打包仅包含 11 个运行时文件，并保持文件内容完整'
       mkdirSync(dirname(target), { recursive: true });
       cpSync(join(root, file), target);
     }
-    for (const file of ['tests/example.js', 'store/example.md', 'dist/old.zip', 'README.md', 'PRIVACY.md', 'LICENSE', '.hidden']) {
+    for (const file of [
+      userscriptPath, 'scripts/build-userscript.mjs', 'promo/xhs/post-copy.md', 'promo/xhs/images/01-cover.png',
+      'tests/example.js', 'store/example.md', 'dist/old.zip', 'README.md', 'PRIVACY.md', 'LICENSE', '.hidden',
+    ]) {
       const target = join(fixture, file);
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, 'exclude this file');
@@ -415,11 +470,14 @@ test('抽屉默认关闭，按钮、外部点击、Esc 和路由变化可收起'
   assert.equal(viewState({ ...defaults, collapseSidebar: false }, 'home', false, true).drawer, false);
 });
 
-function setupContent({ storage = fakeStorage(), sidebar: withSidebar = true } = {}) {
+function setupContent({
+  storage = fakeStorage(), sidebar: withSidebar = true, source = 'content.js', rootReady = true,
+  extraGlobals = () => ({}),
+} = {}) {
   const events = new Map();
   const classes = new Set();
   const frames = [];
-  const observers = [];
+  const observers = new Map();
   const cache = new Map([['xhs-focus:settings:v1', '{"enabled":true}']]);
   const location = { href: 'https://www.xiaohongshu.com/explore?m_source=pwa' };
   let sidebar;
@@ -457,13 +515,19 @@ function setupContent({ storage = fakeStorage(), sidebar: withSidebar = true } =
     addEventListener(name, callback) { this['on_' + name] = callback; },
   });
   if (withSidebar) sidebar = makeElement('aside');
+  const html = Object.assign(makeElement('html'), {
+    classList: { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) },
+  });
+  const head = makeElement('head');
+  const body = makeElement('body');
+  html.append(head, body);
   const document = {
-    documentElement: Object.assign(makeElement('html'), {
-      classList: { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) },
-    }),
-    body: makeElement('body'),
+    documentElement: rootReady ? html : null,
+    head: rootReady ? head : null,
+    body: rootReady ? body : null,
     activeElement: null,
     createElement: makeElement,
+    getElementById: id => head.children.find(node => node.id === id),
     querySelector(selector) {
       if (selector.includes('#global .side-bar')) return sidebar;
       if (selector === 'img.header-logo[src]' && nativeLogo?.getAttribute('src')) return nativeLogo;
@@ -476,34 +540,48 @@ function setupContent({ storage = fakeStorage(), sidebar: withSidebar = true } =
     },
     addEventListener: (name, listener) => events.set(name, listener),
   };
-  document.documentElement.append(document.body);
-  const window = {
-    addEventListener: (name, listener) => events.set(name, listener),
-    setInterval: listener => events.set('poll', listener),
-  };
   const localStorage = {
     getItem: key => cache.get(key),
     setItem: (key, value) => cache.set(key, value),
   };
+  const window = {
+    location,
+    localStorage,
+    History: class {
+      pushState(_state, _unused, path) { location.href = new URL(path, location.href).href; }
+      replaceState(...args) { return this.pushState(...args); }
+    },
+    Event: class { constructor(type) { this.type = type; } },
+    addEventListener: (name, listener) => events.set(name, listener),
+    dispatchEvent: event => events.get(event.type)?.(event),
+    setInterval: listener => events.set('poll', listener),
+  };
   class MutationObserver {
     constructor(callback) { this.callback = callback; }
-    observe(target, options) { if (target === document) observers.push({ options, callback: this.callback }); }
-    disconnect() {}
+    observe(target, options) { if (target === document) observers.set(this, options); }
+    disconnect() { observers.delete(this); }
   }
-  runInNewContext(readFileSync(join(root, 'content.js'), 'utf8'), {
+  runInNewContext(readFileSync(join(root, source), 'utf8'), {
     XhsFocus: require('../core'), chrome: { storage }, document, window, location, localStorage,
-    MutationObserver, getComputedStyle: () => ({ visibility: 'visible' }),
+    URL, MutationObserver, getComputedStyle: () => ({ visibility: 'visible' }),
     requestAnimationFrame: callback => frames.push(callback),
+    ...extraGlobals({ window, cache, document }),
   });
   return {
-    events, classes, document, sidebar, makeElement, cache, storage,
+    events, classes, document, sidebar, makeElement, cache, storage, window,
     frame() { frames.shift()?.(); },
+    mountRoot() {
+      Object.assign(document, { documentElement: html, head, body });
+      for (const [observer, options] of [...observers]) {
+        if (options.childList) observer.callback([{ type: 'childList' }]);
+      }
+    },
     setInputs(...next) { inputs = next; },
     setModal(next) { modal = next; },
     setNativeLogo(next) { nativeLogo = next; },
     mutate(attributeName) {
-      for (const { options, callback } of observers) {
-        if (options.attributeFilter.includes(attributeName)) callback([{ type: 'attributes', attributeName }]);
+      for (const [observer, options] of observers) {
+        if (options.attributeFilter?.includes(attributeName)) observer.callback([{ type: 'attributes', attributeName }]);
       }
     },
     navigate(path, event = 'xhs-focus:location') {
@@ -512,6 +590,124 @@ function setupContent({ storage = fakeStorage(), sidebar: withSidebar = true } =
     },
   };
 }
+
+test('油猴脚本注入同源 CSS，三项菜单与页内按钮跨标签同步，并监听页面 History', async () => {
+  const saved = new Map([['enabled', false]]);
+  const subscriptions = [];
+  function startTab() {
+    const menus = new Map();
+    const exported = [];
+    const listeners = new Map();
+    subscriptions.push(listeners);
+    let pageHistory;
+    const page = setupContent({
+      source: userscriptPath,
+      extraGlobals({ window }) {
+        const unsafeWindow = { ...window, History: class extends window.History {} };
+        pageHistory = new unsafeWindow.History();
+        return {
+          unsafeWindow,
+          exportFunction(method, target) { exported.push(target); return method; },
+          GM_getValue: key => saved.get(key),
+          GM_setValue(key, value) {
+            const previous = saved.get(key);
+            saved.set(key, value);
+            for (const tab of subscriptions) tab.get(key)?.(key, previous, value, tab !== listeners);
+          },
+          GM_addValueChangeListener: (key, callback) => listeners.set(key, callback),
+          GM_registerMenuCommand: (label, callback) => menus.set(label, callback),
+        };
+      },
+    });
+    return { ...page, menus, pageHistory, exported };
+  }
+
+  const first = startTab();
+  const second = startTab();
+  assert.equal(first.exported.length, 2);
+  assert.equal(first.exported[0].History, first.pageHistory.constructor);
+  assert.equal(first.classes.size, 0, '首帧直接使用已保存的关闭状态');
+  const style = first.document.getElementById('xhf-style');
+  assert.equal(style.tag, 'style');
+  assert.equal(style.textContent, readFileSync(join(root, 'content.css'), 'utf8'));
+  await Promise.resolve();
+  first.frame();
+  second.frame();
+  const labels = ['专注模式', '屏蔽热词与搜索推荐', '侧边栏收起到左下角'];
+  assert.deepEqual([...first.menus.keys()], labels);
+  const [toggleFocus, toggleSearch, toggleSidebar] = labels.map(label => first.menus.get(label));
+  const buttons = first.document.body.children[0].children;
+  const [menu, original, focus] = buttons;
+  assert.deepEqual(buttons.map(button => button.textContent), ['菜单', '原版', '专注']);
+
+  const focusChange = toggleFocus();
+  assert.ok(first.classes.has('xhf-home'));
+  assert.ok(second.classes.has('xhf-home'));
+  await focusChange;
+  const search = addSearchFixture(first);
+  assert.equal(search.box.getAttribute('data-xhf-hero-search'), '');
+  assert.equal(search.input.getAttribute('placeholder'), '搜索你想查的内容…');
+  await toggleSearch();
+  assert.equal(saved.get('blockSearch'), false);
+  assert.equal(search.input.getAttribute('placeholder'), null);
+  assert.equal(second.classes.has('xhf-search-muted'), false);
+  await second.menus.get(labels[1])();
+  assert.equal(search.input.getAttribute('placeholder'), '搜索你想查的内容…');
+  assert.equal(menu.disabled, false);
+  menu.click();
+  assert.equal(menu.getAttribute('aria-expanded'), 'true');
+  await toggleSidebar();
+  assert.equal(saved.get('collapseSidebar'), false);
+  assert.equal(menu.disabled, true);
+  assert.equal(menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(second.classes.has('xhf-folded'), false);
+
+  original.click();
+  assert.equal(saved.get('enabled'), false);
+  assert.equal(second.classes.size, 0);
+  focus.click();
+  assert.equal(saved.get('enabled'), true);
+  assert.ok(second.classes.has('xhf-home'));
+  first.pageHistory.pushState({}, '', '/search_result?keyword=coffee');
+  assert.equal(first.classes.has('xhf-home'), false);
+  first.pageHistory.replaceState({}, '', '/explore');
+  assert.ok(first.classes.has('xhf-home'));
+});
+
+test('油猴缺少 GM 同步接口时使用 localStorage，并在根节点出现时注入样式', async () => {
+  const prefix = 'redfocus:userscript:v1:';
+  const page = setupContent({
+    source: userscriptPath,
+    rootReady: false,
+    extraGlobals({ cache }) {
+      cache.set(prefix + 'enabled', 'false');
+      return {
+        GM_getValue() { assert.fail('缺少同步接口时使用 localStorage'); },
+        GM_setValue() { assert.fail('缺少同步接口时使用 localStorage'); },
+      };
+    },
+  });
+  assert.equal(page.document.getElementById('xhf-style'), undefined);
+  page.mountRoot();
+  assert.equal(page.document.head.children.length, 1);
+  assert.equal(page.document.getElementById('xhf-style').tag, 'style');
+  assert.equal(page.classes.size, 0);
+  await Promise.resolve();
+  page.frame();
+  const [, original, focus] = page.document.body.children[0].children;
+  focus.click();
+  assert.equal(page.cache.get(prefix + 'enabled'), 'true');
+  assert.ok(page.classes.has('xhf-home'));
+  const storageArea = page.window.localStorage;
+  storageArea.setItem(prefix + 'enabled', 'false');
+  page.events.get('storage')({ storageArea, key: prefix + 'enabled', newValue: 'false' });
+  assert.equal(original.getAttribute('aria-pressed'), 'true');
+  assert.equal(page.classes.size, 0);
+  focus.click();
+  new page.window.History().pushState({}, '', '/search_result?keyword=coffee');
+  assert.equal(page.classes.has('xhf-home'), false);
+  assert.equal(page.classes.has('xhf-search-muted'), true);
+});
 
 test('内容脚本在配置响应前设置首页类，并接通菜单按钮、Esc 与 SPA 路由事件', async () => {
   const storage = fakeStorage();
