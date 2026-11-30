@@ -23,15 +23,16 @@
     return 'other';
   }
 
-  function viewState(settings, route, homeNote, drawerOpen) {
-    const isPage = settings.enabled && route !== 'note';
-    const folded = isPage && settings.collapseSidebar;
+  function viewState(settings, route, noteOrigin, drawerOpen) {
+    const isNote = route === 'note';
+    const focusLayout = settings.enabled && (!isNote || noteOrigin !== null);
+    const folded = focusLayout && settings.collapseSidebar;
     return {
-      home: isPage && route === 'home',
-      homeNote: settings.enabled && route === 'note' && homeNote,
+      home: focusLayout && route === 'home',
+      homeNote: focusLayout && isNote && noteOrigin === 'home',
       folded,
-      drawer: folded && drawerOpen,
-      searchMuted: isPage && settings.blockSearch,
+      drawer: folded && !isNote && drawerOpen,
+      searchMuted: focusLayout && settings.blockSearch,
     };
   }
 

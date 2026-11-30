@@ -28,7 +28,7 @@
 
   let href = location.href;
   let route = classifyRoute(href);
-  let homeNote = false;
+  let noteOrigin = null;
   let drawerOpen = false;
   let frame = 0;
   let sidebar;
@@ -58,7 +58,7 @@
 
   function renderState() {
     if (!sidebar) drawerOpen = false;
-    view = viewState(settings.current, route, homeNote, drawerOpen);
+    view = viewState(settings.current, route, noteOrigin, drawerOpen);
     if (!view.folded) drawerOpen = false;
     if (!view.home) setHero(null);
     const root = document.documentElement;
@@ -70,8 +70,9 @@
     root.classList.toggle('xhf-drawer', view.drawer);
     root.classList.toggle('xhf-search-muted', view.searchMuted);
     if (controls) {
-      menuButton.disabled = !view.folded || !sidebar;
-      menuButton.title = menuButton.disabled ? '当前侧边栏已展开' : '';
+      const sidebarUnavailable = !view.folded || !sidebar;
+      menuButton.disabled = route === 'note' || sidebarUnavailable;
+      menuButton.title = sidebarUnavailable ? '当前侧边栏已展开' : '';
       menuButton.setAttribute('aria-expanded', String(view.drawer));
       originalButton.setAttribute('aria-pressed', String(!settings.current.enabled));
       focusButton.setAttribute('aria-pressed', String(settings.current.enabled));
@@ -126,7 +127,7 @@
   }
 
   function setDrawer(next, restoreFocus = false) {
-    if (next === drawerOpen || (next && (!view.folded || !sidebar))) return;
+    if (next === drawerOpen || (next && (route === 'note' || !view.folded || !sidebar))) return;
     drawerOpen = next;
     renderState();
     if (next && sidebar) {
@@ -279,7 +280,8 @@
     if (href === nextHref) return;
     href = nextHref;
     const next = classifyRoute(href);
-    homeNote = next === 'note' && (route === 'home' || homeNote);
+    if (next !== 'note') noteOrigin = null;
+    else if (route !== 'note') noteOrigin = route;
     route = next;
     drawerOpen = drawerOnEvent(drawerOpen, 'route');
     renderState();

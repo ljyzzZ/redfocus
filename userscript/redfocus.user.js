@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          RedFocus - 小红书极简搜索专注模式
 // @namespace     https://github.com/ljyzzZ/redfocus
-// @version       1.0.0
+// @version       1.0.1
 // @description   将小红书首页变为无推荐流的极简搜索页，屏蔽热词与猜你想搜，侧边栏收起至左下角。纯本地样式增强，零数据收集。
 // @author        ljyzzZ
 // @license       MIT
@@ -71,15 +71,16 @@ const shared = {};
     return 'other';
   }
 
-  function viewState(settings, route, homeNote, drawerOpen) {
-    const isPage = settings.enabled && route !== 'note';
-    const folded = isPage && settings.collapseSidebar;
+  function viewState(settings, route, noteOrigin, drawerOpen) {
+    const isNote = route === 'note';
+    const focusLayout = settings.enabled && (!isNote || noteOrigin !== null);
+    const folded = focusLayout && settings.collapseSidebar;
     return {
-      home: isPage && route === 'home',
-      homeNote: settings.enabled && route === 'note' && homeNote,
+      home: focusLayout && route === 'home',
+      homeNote: focusLayout && isNote && noteOrigin === 'home',
       folded,
-      drawer: folded && drawerOpen,
-      searchMuted: isPage && settings.blockSearch,
+      drawer: folded && !isNote && drawerOpen,
+      searchMuted: focusLayout && settings.blockSearch,
     };
   }
 
@@ -434,7 +435,7 @@ patchPageHistory(pageWindow, (window, History, location, Event) => {
 
   let href = location.href;
   let route = classifyRoute(href);
-  let homeNote = false;
+  let noteOrigin = null;
   let drawerOpen = false;
   let frame = 0;
   let sidebar;
@@ -464,7 +465,7 @@ patchPageHistory(pageWindow, (window, History, location, Event) => {
 
   function renderState() {
     if (!sidebar) drawerOpen = false;
-    view = viewState(settings.current, route, homeNote, drawerOpen);
+    view = viewState(settings.current, route, noteOrigin, drawerOpen);
     if (!view.folded) drawerOpen = false;
     if (!view.home) setHero(null);
     const root = document.documentElement;
@@ -476,8 +477,9 @@ patchPageHistory(pageWindow, (window, History, location, Event) => {
     root.classList.toggle('xhf-drawer', view.drawer);
     root.classList.toggle('xhf-search-muted', view.searchMuted);
     if (controls) {
-      menuButton.disabled = !view.folded || !sidebar;
-      menuButton.title = menuButton.disabled ? '当前侧边栏已展开' : '';
+      const sidebarUnavailable = !view.folded || !sidebar;
+      menuButton.disabled = route === 'note' || sidebarUnavailable;
+      menuButton.title = sidebarUnavailable ? '当前侧边栏已展开' : '';
       menuButton.setAttribute('aria-expanded', String(view.drawer));
       originalButton.setAttribute('aria-pressed', String(!settings.current.enabled));
       focusButton.setAttribute('aria-pressed', String(settings.current.enabled));
@@ -532,7 +534,7 @@ patchPageHistory(pageWindow, (window, History, location, Event) => {
   }
 
   function setDrawer(next, restoreFocus = false) {
-    if (next === drawerOpen || (next && (!view.folded || !sidebar))) return;
+    if (next === drawerOpen || (next && (route === 'note' || !view.folded || !sidebar))) return;
     drawerOpen = next;
     renderState();
     if (next && sidebar) {
@@ -685,7 +687,8 @@ patchPageHistory(pageWindow, (window, History, location, Event) => {
     if (href === nextHref) return;
     href = nextHref;
     const next = classifyRoute(href);
-    homeNote = next === 'note' && (route === 'home' || homeNote);
+    if (next !== 'note') noteOrigin = null;
+    else if (route !== 'note') noteOrigin = route;
     route = next;
     drawerOpen = drawerOnEvent(drawerOpen, 'route');
     renderState();

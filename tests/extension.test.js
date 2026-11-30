@@ -253,16 +253,25 @@ test('按 pathname 区分首页、搜索、笔记与其余路由', () => {
   for (const [url, expected] of Object.entries(routes)) assert.equal(classifyRoute(url), expected, url);
 });
 
-test('首页弹窗保留底层专注遮挡，独立笔记使用完整原生布局', () => {
+test('笔记弹层保留来源页的专注布局，独立笔记使用完整原生布局', () => {
   const initial = { home: true, homeNote: false, folded: true, drawer: false, searchMuted: true };
-  assert.deepEqual(viewState(defaults, 'home', false, false), initial);
-  assert.deepEqual(viewState(defaults, 'search', false, false), { ...initial, home: false });
-  assert.deepEqual(viewState(defaults, 'other', false, false), { ...initial, home: false });
   const native = { home: false, homeNote: false, folded: false, drawer: false, searchMuted: false };
-  assert.deepEqual(viewState(defaults, 'note', false, true), native);
-  assert.deepEqual(viewState(defaults, 'note', true, true), { ...native, homeNote: true });
   const off = { ...defaults, enabled: false };
-  assert.deepEqual(viewState(off, 'home', false, true), native);
+  for (const origin of ['home', 'search', 'other']) {
+    assert.deepEqual(viewState(defaults, origin, null, false), { ...initial, home: origin === 'home' });
+    assert.deepEqual(viewState(defaults, 'note', origin, true), {
+      ...initial, home: false, homeNote: origin === 'home',
+    });
+    assert.deepEqual(viewState(off, origin, null, true), native);
+    assert.deepEqual(viewState(off, 'note', origin, true), native);
+  }
+  assert.deepEqual(viewState(defaults, 'note', null, true), native);
+  assert.deepEqual(viewState({ ...defaults, collapseSidebar: false }, 'note', 'search', true), {
+    ...native, searchMuted: true,
+  });
+  assert.deepEqual(viewState({ ...defaults, blockSearch: false }, 'note', 'home', true), {
+    ...native, folded: true, homeNote: true,
+  });
 });
 
 test('主世界 History 补丁通知 URL 变更且保留原方法的行为', () => {
@@ -460,26 +469,26 @@ test('宽版搜索的混合面板保留历史和输入联想，仅隐藏空输�
 });
 
 test('抽屉默认关闭，按钮、外部点击、Esc 和路由变化可收起', () => {
-  assert.equal(viewState(defaults, 'home', false, false).drawer, false);
+  assert.equal(viewState(defaults, 'home', null, false).drawer, false);
   assert.equal(drawerOnEvent(false, 'toggle'), true);
-  assert.equal(viewState(defaults, 'search', false, true).drawer, true);
+  assert.equal(viewState(defaults, 'search', null, true).drawer, true);
   assert.equal(drawerOnEvent(true, 'pointer', true), true);
   for (const event of ['toggle', 'pointer', 'escape', 'route']) {
     assert.equal(drawerOnEvent(true, event, false), false, event);
   }
-  assert.equal(viewState({ ...defaults, collapseSidebar: false }, 'home', false, true).drawer, false);
+  assert.equal(viewState({ ...defaults, collapseSidebar: false }, 'home', null, true).drawer, false);
 });
 
 function setupContent({
   storage = fakeStorage(), sidebar: withSidebar = true, source = 'content.js', rootReady = true,
-  extraGlobals = () => ({}),
+  initialPath = '/explore?m_source=pwa', extraGlobals = () => ({}),
 } = {}) {
   const events = new Map();
   const classes = new Set();
   const frames = [];
   const observers = new Map();
   const cache = new Map([['xhs-focus:settings:v1', '{"enabled":true}']]);
-  const location = { href: 'https://www.xiaohongshu.com/explore?m_source=pwa' };
+  const location = { href: new URL(initialPath, 'https://www.xiaohongshu.com').href };
   let sidebar;
   let modal;
   let nativeLogo;
@@ -580,8 +589,11 @@ function setupContent({
     setModal(next) { modal = next; },
     setNativeLogo(next) { nativeLogo = next; },
     mutate(attributeName) {
+      const record = attributeName ? { type: 'attributes', attributeName } : { type: 'childList' };
       for (const [observer, options] of observers) {
-        if (options.attributeFilter?.includes(attributeName)) observer.callback([{ type: 'attributes', attributeName }]);
+        if (attributeName ? options.attributeFilter?.includes(attributeName) : options.childList) {
+          observer.callback([record]);
+        }
       }
     },
     navigate(path, event = 'xhs-focus:location') {
@@ -755,7 +767,8 @@ test('内容脚本在配置响应前设置首页类，并接通菜单按钮、Es
   assert.equal(menu.getAttribute('aria-expanded'), 'false');
   menu.click();
   page.navigate('/explore/67890abc');
-  assert.deepEqual([...classes], ['xhf-note', 'xhf-home-note']);
+  assert.deepEqual(classes, new Set(['xhf-note', 'xhf-home-note', 'xhf-folded', 'xhf-search-muted']));
+  assert.equal(menu.getAttribute('aria-expanded'), 'false');
   page.navigate('/search_result?keyword=咖啡', 'popstate');
   assert.deepEqual([...classes], ['xhf-folded', 'xhf-search-muted']);
   original.click();
@@ -770,6 +783,85 @@ test('内容脚本在配置响应前设置首页类，并接通菜单按钮、Es
   resolve(defaults);
   await promise;
   assert.equal(classes.size, 0);
+});
+
+for (const [origin, initialPath] of Object.entries({
+  home: '/explore?m_source=pwa',
+  search: '/search_result?keyword=咖啡',
+  other: '/user/profile/123',
+})) {
+  test(`${origin} 打开、切换和关闭笔记弹层时保持侧边栏绑定和热词屏蔽`, () => {
+    const page = setupContent({ initialPath });
+    page.frame();
+    const { input } = addSearchFixture(page, 'search-input');
+    const [menu] = page.document.body.children[0].children;
+    assert.equal(page.sidebar.getAttribute('data-xhf-sidebar'), '');
+    assert.equal(input.getAttribute('placeholder'), '搜索你想查的内容…');
+    for (const method of ['setAttribute', 'removeAttribute']) {
+      page.sidebar[method] = () => assert.fail('侧边栏应保留原绑定');
+      input[method] = () => assert.fail('搜索框应保留当前 placeholder');
+    }
+    const pageClasses = new Set(['xhf-folded', 'xhf-search-muted']);
+    const noteClasses = new Set([...pageClasses, 'xhf-note']);
+    if (origin === 'home') {
+      pageClasses.add('xhf-home');
+      noteClasses.add('xhf-home-note');
+    }
+
+    menu.click();
+    assert.equal(menu.getAttribute('aria-expanded'), 'true');
+    for (const path of ['/explore/abc', '/discovery/item/def']) {
+      page.navigate(path);
+      assert.deepEqual(page.classes, noteClasses);
+      page.frame();
+      assert.deepEqual(page.classes, noteClasses);
+      assert.equal(menu.getAttribute('aria-expanded'), 'false');
+      assert.equal(menu.disabled, true);
+    }
+    page.navigate(initialPath, 'popstate');
+    assert.deepEqual(page.classes, pageClasses);
+    page.frame();
+    assert.deepEqual(page.classes, pageClasses);
+    assert.equal(menu.getAttribute('aria-expanded'), 'false');
+    assert.equal(menu.disabled, false);
+  });
+}
+
+test('直接打开两种独立笔记地址时保持原生布局，之后进入站内页面可正常打开弹层', () => {
+  for (const initialPath of ['/explore/abc', '/discovery/item/abc']) {
+    const page = setupContent({ initialPath });
+    assert.deepEqual([...page.classes], ['xhf-note']);
+    const { input } = addSearchFixture(page, 'search-input');
+    page.navigate('/explore/def');
+    page.frame();
+    assert.deepEqual([...page.classes], ['xhf-note']);
+    assert.equal(page.sidebar.getAttribute('data-xhf-sidebar'), null);
+    assert.equal(input.getAttribute('placeholder'), null);
+
+    page.navigate('/search_result?keyword=咖啡');
+    page.frame();
+    page.navigate(initialPath);
+    page.frame();
+    assert.deepEqual(page.classes, new Set(['xhf-note', 'xhf-folded', 'xhf-search-muted']));
+  }
+});
+
+test('关闭专注模式后进入笔记弹层保持原版，在弹层内重新打开专注时恢复来源页状态', async () => {
+  const page = setupContent();
+  await Promise.resolve();
+  page.frame();
+  const { input } = addSearchFixture(page);
+  await page.storage.local.set({ enabled: false });
+  page.navigate('/explore/abc');
+  page.frame();
+  assert.deepEqual([...page.classes], ['xhf-note']);
+  assert.equal(page.sidebar.getAttribute('data-xhf-sidebar'), null);
+  assert.equal(input.getAttribute('placeholder'), null);
+
+  await page.storage.local.set({ enabled: true });
+  assert.deepEqual(page.classes, new Set(['xhf-note', 'xhf-home-note', 'xhf-folded', 'xhf-search-muted']));
+  assert.equal(page.sidebar.getAttribute('data-xhf-sidebar'), '');
+  assert.equal(input.getAttribute('placeholder'), '搜索你想查的内容…');
 });
 
 test('三个控制按钮与 Popup 和本地缓存实时联动，菜单始终保留位置', async () => {
@@ -840,7 +932,7 @@ function addSearchFixture(page, id = 'search-input-in-feeds') {
   global.append(container);
   page.document.body.append(global);
   page.setInputs(input);
-  page.mutate('class');
+  page.mutate();
   page.frame();
   return { input, box, ancestors: [layout, container, global] };
 }
@@ -1041,6 +1133,10 @@ test('CSS 保留侧边抽屉和控制按钮的属性级过渡', () => {
   const open = rule('html.xhf-folded.xhf-drawer [data-xhf-sidebar]');
   assert.match(open, /opacity: 1 !important;\s+visibility: visible !important;\s+pointer-events: auto !important;/);
   assert.match(open, /transform: translateY\(0\) scale\(1\) !important;/);
+  const foldedContent = rule('html.xhf-folded .main-container > .main-content.with-side-bar');
+  assert.match(foldedContent, /padding-left: 0 !important;\s+margin-inline: auto !important;/);
+  const modalControls = rule(`body:has(:is(.note-detail-mask, .note-detail-modal):not([hidden], [aria-hidden="true"])) #xhf-controls`);
+  assert.match(modalControls, /display: none;/);
   assert.match(rule('#xhf-controls'), /backdrop-filter: blur\(14px\);/);
   assert.match(rule('#xhf-controls button'), /transition: background-color 160ms ease, color 160ms ease, opacity 160ms ease, transform 120ms ease;/);
   assert.match(rule('#xhf-controls button:active:enabled'), /transform: scale\(0\.97\);/);

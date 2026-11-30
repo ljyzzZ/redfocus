@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "RedFocus - 小红书极简搜索专注模式",
   "short_name": "RedFocus",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "将小红书首页变为无推荐流的极简搜索页，屏蔽热词与猜你想搜，侧边栏收起至左下角。纯本地样式增强，零数据收集。",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
