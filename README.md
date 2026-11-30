@@ -20,11 +20,21 @@
 2. 在 Chrome 打开 `chrome://extensions/`，在 Edge 打开 `edge://extensions/`，开启「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选中包含 `manifest.json` 的目录，再刷新小红书。请保留解压目录。
 
-### 配合 Chrome / Edge 安装桌面 App（PWA）
+### 配合 Chrome / Edge 添加桌面 App（PWA）
 
 1. 在已启用 RedFocus 的浏览器个人资料里打开小红书网页版。
-2. Chrome 的「⋮」→「投放、保存和分享」→「将网页安装为应用」。Edge 的「⋯」→「更多工具」→「应用」→「将此站点安装为应用」。地址栏有安装图标时也可直接点它。 [Chrome 帮助](https://support.google.com/chrome/answer/9658361) · [Edge 帮助](https://support.microsoft.com/en-us/edge/install-manage-or-uninstall-apps-in-microsoft-edge)
+2. 点击页面左下角 **「≡ 更多」→「访问方式」→「添加小红书到桌面」**，按弹窗确认即可生成独立桌面快捷方式（PWA）。如果未看到该入口，也可通过 Chrome 地址栏安装图标或「⋮ → 投放、保存和分享 → 将网页安装为应用」（Edge 为「⋯ → 应用 → 将此站点安装为应用」）完成添加。 [Chrome 帮助](https://support.google.com/chrome/answer/9658361) · [Edge 帮助](https://support.microsoft.com/en-us/edge/install-manage-or-uninstall-apps-in-microsoft-edge)
 3. 从桌面或应用启动器打开小红书。独立窗口仍使用同一浏览器个人资料，左下角随时切换「原版 / 专注」。
+
+### 与官方「小红书搜索插件」的区别
+
+小红书网页版左下角「更多 → 访问方式」里，在「添加小红书到桌面」上方还有一个官方「小红书搜索插件」，两者定位不同，可按使用习惯选择：
+
+| 对比项 | 官方「小红书搜索插件」 | RedFocus |
+|---|---|---|
+| **浏览器新建标签页** | 默认将所有新建标签页替换为小红书搜索页（适合习惯新标签页直接搜小红书；如习惯新建 Google 等页面会受影响） | **保留原有新建标签页**，仅作用于 `xiaohongshu.com` 页面本身 |
+| **桌面独立窗口（PWA）** | 暂不支持在 PWA 独立窗口内使用 | **同时支持桌面 PWA 独立窗口**与普通标签页 |
+| **首页展示与切换** | 通过新标签页提供独立搜索入口，不改造原首页 | 直接将小红书首页变为极简搜索页，屏蔽热词与「猜你想搜」，左下角一键切回「原版」 |
 
 ## 手机端直达搜索（使用官方 App）
 
