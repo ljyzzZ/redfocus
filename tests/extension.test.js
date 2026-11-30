@@ -993,6 +993,38 @@ test('CSS 将搜索组件整体居中并保留原生外观和过渡', () => {
   assert.doesNotMatch(css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)')), /\[data-xhf-hero-search\]/);
 });
 
+test('专注首页保留瀑布流测量，切回原版时恢复可见性与滚动', () => {
+  const css = readFileSync(join(root, 'content.css'), 'utf8');
+  const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  for (const feed of ['#exploreFeeds', '.feeds-container', '.feeds-content__feed-layer']) {
+    const matchingRules = rules.filter(([, selector]) => selector.includes(feed));
+    assert.equal(matchingRules.length, 1, feed);
+    const [, selector, declarations] = matchingRules[0];
+    assert.match(selector, /^\s*html:is\(\.xhf-home, \.xhf-home-note\) /);
+    assert.match(declarations, /visibility: hidden !important;/);
+    assert.match(declarations, /opacity: 0 !important;/);
+    assert.match(declarations, /pointer-events: none !important;/);
+    assert.doesNotMatch(declarations, /\b(?:display|content-visibility|contain|position|width|height|transform)\s*:/);
+  }
+  for (const target of ['html.xhf-home', 'html.xhf-home :is(body, #mfContainer)']) {
+    const rule = rules.find(([, selector]) => selector.trim() === target);
+    assert.match(rule?.[2] || '', /overflow: clip !important;/, target);
+    if (target.includes('body')) assert.match(rule[2], /max-height: 100dvh;/);
+  }
+
+  const page = setupContent();
+  assert.ok(page.classes.has('xhf-home'), '首次绘制前已启用隐藏规则');
+  page.frame();
+  const [, original, focus] = page.document.body.children[0].children;
+  for (let i = 0; i < 2; i++) {
+    original.click();
+    assert.equal(page.classes.has('xhf-home'), false);
+    assert.equal(page.classes.has('xhf-home-note'), false);
+    focus.click();
+    assert.equal(page.classes.has('xhf-home'), true);
+  }
+});
+
 test('CSS 保留侧边抽屉和控制按钮的属性级过渡', () => {
   const css = readFileSync(join(root, 'content.css'), 'utf8');
   const rule = selector => {

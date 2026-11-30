@@ -43,10 +43,30 @@ html.xhf-home :is(.header-container, header.mask-paper, .header-dual-narrow head
   box-shadow: none !important;
 }
 
-/* 推荐流、顶栏和快捷操作的隐藏规则共享原生弹层保护。 */
+/* 瀑布流初始化需要测量真实的卡片高度，隐藏时仍保留布局盒。 */
+html:is(.xhf-home, .xhf-home-note) :is(#exploreFeeds, .feeds-container, .feeds-content__feed-layer):not(
+  :is(.note-detail-mask, .note-detail-modal, .login-modal, .login-dialog, .login-mask, .login-container, #login-container, [class*="login" i][class*="modal" i], [class*="captcha" i], [id*="captcha" i], iframe[src*="captcha" i], dialog, [role="dialog"], [aria-modal="true"]),
+  :is(.note-detail-mask, .note-detail-modal, .login-modal, .login-dialog, .login-mask, .login-container, #login-container, [class*="login" i][class*="modal" i], [class*="captcha" i], [id*="captcha" i], iframe[src*="captcha" i], dialog, [role="dialog"], [aria-modal="true"]) *,
+  :has(:is(.note-detail-mask, .note-detail-modal, .login-modal, .login-dialog, .login-mask, .login-container, #login-container, [class*="login" i][class*="modal" i], [class*="captcha" i], [id*="captcha" i], iframe[src*="captcha" i], dialog, [role="dialog"], [aria-modal="true"]))
+) {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 宽版使用独立的滚动容器，标准版使用页面滚动。 */
+html.xhf-home {
+  overflow: clip !important;
+}
+
+html.xhf-home :is(body, #mfContainer) {
+  max-height: 100dvh;
+  overflow: clip !important;
+}
+
+/* 顶栏和快捷操作的隐藏规则共享原生弹层保护。 */
 :is(
   html:is(.xhf-home, .xhf-home-note) :is(
-    #exploreFeeds, .feeds-container, .feeds-content__feed-layer,
     .channel-container, .channel-tabs, .explore-tabs,
     .home-recommendations, .explore-recommendations,
     #mfContainer .xhs-ai-overlay, #mfContainer .feeds-content__overlay
